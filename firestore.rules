@@ -242,7 +242,7 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/bookings/$(existing().activeBookingId)).data.status == 'completed'
           )
           ||
-          // Action 4: Buyer or seller cancels an active booking, reopening the listing atomically
+          // Action 4: Buyer (within 30 minutes) or seller cancels an active booking, reopening the listing atomically
           (
             existing().status == 'booked'
             && incoming().status == 'available'
@@ -254,17 +254,35 @@ service cloud.firestore {
             && isValidId(existing().activeBookingId)
             && (
               existing().sellerId == request.auth.uid
-              || get(/databases/$(database)/documents/bookings/$(existing().activeBookingId)).data.buyerId == request.auth.uid
+              || (
+                get(/databases/$(database)/documents/bookings/$(existing().activeBookingId)).data.buyerId == request.auth.uid
+                && request.time <= get(/databases/$(database)/documents/bookings/$(existing().activeBookingId)).data.createdAt + duration.value(30, 'm')
+              )
             )
             && getAfter(/databases/$(database)/documents/bookings/$(existing().activeBookingId)).data.status == 'cancelled'
           )
           ||
-          // Action 5: Seller cancels an available listing
+          // Action 5: Seller cancels their offer at any time (whether available or booked)
           (
             existing().sellerId == request.auth.uid
-            && existing().status == 'available'
             && incoming().status == 'cancelled'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && (
+              (
+                existing().status == 'available'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+              ||
+              (
+                existing().status == 'booked'
+                && incoming().bookedSlots.size() == 0
+                && incoming().activeBookingId == ''
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'bookedSlots', 'activeBookingId', 'updatedAt'
+                ])
+                && isValidId(existing().activeBookingId)
+                && getAfter(/databases/$(database)/documents/bookings/$(existing().activeBookingId)).data.status == 'cancelled'
+              )
+            )
           )
         );
 
@@ -323,12 +341,21 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/listings/$(existing().listingId)).data.status == 'completed'
           )
           ||
-          // Buyer or seller cancels booking atomically with listing reopening
+          // Buyer cancels booking within 30 minutes atomically with listing reopening
           (
-            (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid)
+            existing().buyerId == request.auth.uid
             && existing().status == 'confirmed'
             && incoming().status == 'cancelled'
+            && request.time <= existing().createdAt + duration.value(30, 'm')
             && getAfter(/databases/$(database)/documents/listings/$(existing().listingId)).data.status == 'available'
+          )
+          ||
+          // Seller cancels booking (reopening listing) or cancels entire offer at any time
+          (
+            existing().sellerId == request.auth.uid
+            && existing().status == 'confirmed'
+            && incoming().status == 'cancelled'
+            && getAfter(/databases/$(database)/documents/listings/$(existing().listingId)).data.status in ['available', 'cancelled']
           )
         );
 

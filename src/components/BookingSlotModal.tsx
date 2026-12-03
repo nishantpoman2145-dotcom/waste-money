@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CalendarClock, CheckCircle2, ImageOff, MapPin, Repeat, X } from 'lucide-react';
-import { bookListingSlot } from '../services/firestoreService';
+import { Ban, CalendarClock, CheckCircle2, ImageOff, MapPin, Repeat, X } from 'lucide-react';
+import { bookListingSlot, cancelOfferAnytime } from '../services/firestoreService';
 import { SCHEMA_LIMITS, type BookingDealType, type Listing } from '../types/marketplace';
 import { formatPrice } from '../utils/formatters';
 
@@ -62,6 +62,20 @@ export function BookingSlotModal({
       onBooked();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to book this slot.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCancelOffer = async () => {
+    if (!isOwnListing) return;
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      await cancelOfferAnytime(listing);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to cancel offer.');
     } finally {
       setIsSubmitting(false);
     }
@@ -247,6 +261,9 @@ export function BookingSlotModal({
                       className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-sky-600"
                     />
                   </div>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    You can cancel a confirmed booking within 30 minutes. Sellers may cancel an offer at any time.
+                  </p>
                 </>
               )}
 
@@ -277,16 +294,22 @@ export function BookingSlotModal({
                 </button>
               )}
 
-              {isAlreadyBooked && (
+              {isAlreadyBooked && !isOwnListing && (
                 <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3.5 py-2 rounded-xl">
                   Slot currently reserved
                 </span>
               )}
 
-              {isOwnListing && !isAlreadyBooked && (
-                <span className="text-xs font-medium text-slate-500">
-                  Manage this listing in My Bookings
-                </span>
+              {isOwnListing && (listing.status === 'available' || listing.status === 'booked') && (
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => void handleCancelOffer()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Ban className="w-3.5 h-3.5" />
+                  <span>{isSubmitting ? 'Cancelling...' : 'Cancel Offer Anytime'}</span>
+                </button>
               )}
             </div>
           </form>

@@ -303,7 +303,23 @@ export async function completeBookingHandover(booking: Booking): Promise<void> {
   }
 }
 
-export async function cancelBookingAndReopenListing(booking: Booking): Promise<void> {
+export const BOOKING_CANCEL_WINDOW_MS = 30 * 60 * 1000;
+
+export function getRemainingBookingCancelMs(booking: Booking, nowMs = Date.now()): number {
+  const createdMs = booking.createdAt?.toMillis?.();
+  if (!createdMs) {
+    return BOOKING_CANCEL_WINDOW_MS;
+  }
+  return Math.max(0, createdMs + BOOKING_CANCEL_WINDOW_MS - nowMs);
+}
+
+export async function cancelBookingAndReopenListing(
+  booking: Booking,
+  isBuyerAction = true
+): Promise<void> {
+  if (isBuyerAction && getRemainingBookingCancelMs(booking) <= 0) {
+    throw new Error('The 30-minute window to cancel this booking has expired.');
+  }
   try {
     const batch = writeBatch(db);
     batch.update(doc(db, 'bookings', booking.id), {
@@ -319,6 +335,37 @@ export async function cancelBookingAndReopenListing(booking: Booking): Promise<v
     await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `bookings/${booking.id}`);
+  }
+}
+
+export async function cancelOfferAnytime(listing: Listing): Promise<void> {
+  if (listing.status === 'completed' || listing.status === 'cancelled') {
+    throw new Error('This offer is already closed.');
+  }
+
+  try {
+    if (listing.status === 'booked' && listing.activeBookingId) {
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'listings', listing.id), {
+        status: 'cancelled',
+        bookedSlots: [],
+        activeBookingId: '',
+        updatedAt: serverTimestamp(),
+      });
+      batch.update(doc(db, 'bookings', listing.activeBookingId), {
+        status: 'cancelled',
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+      return;
+    }
+
+    await updateDoc(doc(db, 'listings', listing.id), {
+      status: 'cancelled',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `listings/${listing.id}`);
   }
 }
 
