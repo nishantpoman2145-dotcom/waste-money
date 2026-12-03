@@ -1,0 +1,323 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public-safe student profile containing display name, campus handle, and rules acknowledgement.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "campusHandle": {
+          "type": "string",
+          "description": "Student department, year, or campus identifier.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "rulesAccepted": {
+          "type": "boolean",
+          "description": "Whether the student accepted the 3 campus exchange rules."
+        },
+        "rulesAcceptedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when rules were accepted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["uid", "displayName", "campusHandle", "rulesAccepted", "rulesAcceptedAt", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document storing the student's verified email address.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified student email address.",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "An item offered by a student with a chosen price, optional swap preferences, photo, and meetup booking slots.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string",
+          "description": "Auth UID of the offering student.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerName": {
+          "type": "string",
+          "description": "Display name of the offering student.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "description": "Real item title.",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "description": "Accurate real information about the item.",
+          "minLength": 10,
+          "maxLength": 800
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Books & Notes", "Electronics", "Lab & Gear", "Dorm & Living", "Sports & Hobby", "Other"]
+        },
+        "condition": {
+          "type": "string",
+          "enum": ["New", "Like New", "Good", "Fair"]
+        },
+        "price": {
+          "type": "number",
+          "description": "Specific price chosen by the offering student."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR", "USD"]
+        },
+        "exchangeFor": {
+          "type": "string",
+          "description": "Items the student is willing to swap/change this item for.",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "acceptsSwap": {
+          "type": "boolean",
+          "description": "Whether the student accepts item-for-item exchange."
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "description": "Compressed base64 JPEG/PNG/WebP data URL of the uploaded item photo.",
+          "minLength": 20,
+          "maxLength": 450000,
+          "pattern": "^data:image/(jpeg|jpg|png|webp);base64,"
+        },
+        "meetupSpot": {
+          "type": "string",
+          "description": "Campus meetup location for handoff.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "availableSlots": {
+          "type": "array",
+          "description": "1 to 6 selectable meetup time slots offered for booking."
+        },
+        "bookedSlots": {
+          "type": "array",
+          "description": "Slots that have been booked by buyers."
+        },
+        "activeBookingId": {
+          "type": "string",
+          "description": "ID of the active booking document when status is booked.",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "booked", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sellerId",
+        "sellerName",
+        "title",
+        "description",
+        "category",
+        "condition",
+        "price",
+        "currency",
+        "exchangeFor",
+        "acceptsSwap",
+        "photoDataUrl",
+        "meetupSpot",
+        "availableSlots",
+        "bookedSlots",
+        "activeBookingId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "A student's slot reservation to buy at the listed price or exchange for a proposed item.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "listingTitle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "sellerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sellerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "buyerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "buyerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "dealType": {
+          "type": "string",
+          "enum": ["price", "swap"]
+        },
+        "agreedPrice": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR", "USD"]
+        },
+        "swapOfferItem": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "slot": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "meetupSpot": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "listingId",
+        "listingTitle",
+        "sellerId",
+        "sellerName",
+        "buyerId",
+        "buyerName",
+        "dealType",
+        "agreedPrice",
+        "currency",
+        "swapOfferItem",
+        "slot",
+        "meetupSpot",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Public-safe student profile documents without PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserPrivateInfo"
+      },
+      "description": "Private student PII (email) strictly restricted to the owning user."
+    },
+    "/listings/{listingId}": {
+      "schema": {
+        "$ref": "#/entities/Listing"
+      },
+      "description": "Student item offerings with price, swap terms, uploaded photo, and booking slots."
+    },
+    "/bookings/{bookingId}": {
+      "schema": {
+        "$ref": "#/entities/Booking"
+      },
+      "description": "Atomic slot booking transactions between buyer and seller students."
+    }
+  }
+}

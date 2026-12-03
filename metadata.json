@@ -1,0 +1,8 @@
+{
+  "name": "CampusSwap",
+  "description": "Student-to-student campus exchange and marketplace with price listings, item swap preferences, verified photo uploads, and bookable meetup slots.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

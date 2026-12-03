@@ -1,0 +1,338 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'campusHandle', 'rulesAccepted', 'rulesAcceptedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'campusHandle', 'rulesAccepted', 'rulesAcceptedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.campusHandle is string && data.campusHandle.size() >= 1 && data.campusHandle.size() <= 60
+        && data.rulesAccepted is bool && data.rulesAccepted == true
+        && data.rulesAcceptedAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidListing(data) {
+      return data.keys().hasAll([
+          'sellerId', 'sellerName', 'title', 'description', 'category', 'condition',
+          'price', 'currency', 'exchangeFor', 'acceptsSwap', 'photoDataUrl',
+          'meetupSpot', 'availableSlots', 'bookedSlots', 'activeBookingId',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sellerId', 'sellerName', 'title', 'description', 'category', 'condition',
+          'price', 'currency', 'exchangeFor', 'acceptsSwap', 'photoDataUrl',
+          'meetupSpot', 'availableSlots', 'bookedSlots', 'activeBookingId',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.sellerId)
+        && data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 100
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 800
+        && data.category is string && data.category in ['Books & Notes', 'Electronics', 'Lab & Gear', 'Dorm & Living', 'Sports & Hobby', 'Other']
+        && data.condition is string && data.condition in ['New', 'Like New', 'Good', 'Fair']
+        && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 1000000
+        && data.currency is string && data.currency in ['INR', 'USD']
+        && data.exchangeFor is string && data.exchangeFor.size() >= 2 && data.exchangeFor.size() <= 200
+        && data.acceptsSwap is bool
+        && data.photoDataUrl is string && data.photoDataUrl.size() >= 20 && data.photoDataUrl.size() <= 450000
+        && data.photoDataUrl.matches('^data:image/(jpeg|jpg|png|webp);base64,.*')
+        && data.meetupSpot is string && data.meetupSpot.size() >= 2 && data.meetupSpot.size() <= 100
+        && data.availableSlots is list && data.availableSlots.size() >= 1 && data.availableSlots.size() <= 6
+        && data.availableSlots[0] is string && data.availableSlots[0].size() >= 2 && data.availableSlots[0].size() <= 60
+        && data.bookedSlots is list && data.bookedSlots.size() <= 6
+        && (data.bookedSlots.size() == 0 || (data.bookedSlots[0] is string && data.bookedSlots[0].size() >= 2 && data.bookedSlots[0].size() <= 60))
+        && data.activeBookingId is string && data.activeBookingId.size() <= 128
+        && data.status is string && data.status in ['available', 'booked', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName',
+          'dealType', 'agreedPrice', 'currency', 'swapOfferItem', 'slot',
+          'meetupSpot', 'note', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'listingId', 'listingTitle', 'sellerId', 'sellerName', 'buyerId', 'buyerName',
+          'dealType', 'agreedPrice', 'currency', 'swapOfferItem', 'slot',
+          'meetupSpot', 'note', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.listingId)
+        && data.listingTitle is string && data.listingTitle.size() >= 3 && data.listingTitle.size() <= 100
+        && isValidId(data.sellerId)
+        && data.sellerName is string && data.sellerName.size() >= 1 && data.sellerName.size() <= 80
+        && isValidId(data.buyerId)
+        && data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 80
+        && data.dealType is string && data.dealType in ['price', 'swap']
+        && (data.agreedPrice is int || data.agreedPrice is float) && data.agreedPrice >= 0 && data.agreedPrice <= 1000000
+        && data.currency is string && data.currency in ['INR', 'USD']
+        && data.swapOfferItem is string && data.swapOfferItem.size() <= 200
+        && (data.dealType == 'price' || data.swapOfferItem.size() >= 2)
+        && data.slot is string && data.slot.size() >= 2 && data.slot.size() <= 60
+        && data.meetupSpot is string && data.meetupSpot.size() >= 2 && data.meetupSpot.size() <= 100
+        && data.note is string && data.note.size() <= 300
+        && data.status is string && data.status in ['confirmed', 'completed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().rulesAcceptedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().rulesAcceptedAt == existing().rulesAcceptedAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'campusHandle', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivateInfo(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+
+    match /listings/{listingId} {
+      allow get: if isSignedIn() && isValidId(listingId);
+      allow list: if isSignedIn() && (
+        resource.data.status in ['available', 'booked'] || resource.data.sellerId == request.auth.uid
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && incoming().sellerId == request.auth.uid
+        && incoming().status == 'available'
+        && incoming().bookedSlots.size() == 0
+        && incoming().activeBookingId == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(listingId)
+        && isValidListing(incoming())
+        && !(existing().status in ['completed', 'cancelled'])
+        && incoming().sellerId == existing().sellerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Seller edits available listing details
+          (
+            existing().sellerId == request.auth.uid
+            && existing().status == 'available'
+            && incoming().status == 'available'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'description', 'category', 'condition', 'price', 'currency',
+              'exchangeFor', 'acceptsSwap', 'photoDataUrl', 'meetupSpot', 'availableSlots', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Another verified student atomically books an available slot
+          (
+            existing().sellerId != request.auth.uid
+            && existing().status == 'available'
+            && incoming().status == 'booked'
+            && incoming().bookedSlots.size() == existing().bookedSlots.size() + 1
+            && incoming().bookedSlots[incoming().bookedSlots.size() - 1] in existing().availableSlots
+            && isValidId(incoming().activeBookingId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'bookedSlots', 'activeBookingId', 'updatedAt'
+            ])
+            && existsAfter(/databases/$(database)/documents/bookings/$(incoming().activeBookingId))
+            && getAfter(/databases/$(database)/documents/bookings/$(incoming().activeBookingId)).data.buyerId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/bookings/$(incoming().activeBookingId)).data.listingId == listingId
+            && getAfter(/databases/$(database)/documents/bookings/$(incoming().activeBookingId)).data.slot == incoming().bookedSlots[incoming().bookedSlots.size() - 1]
+          )
+          ||
+          // Action 3: Seller marks booked listing as completed atomically with booking
+          (
+            existing().sellerId == request.auth.uid
+            && existing().status == 'booked'
+            && incoming().status == 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && isValidId(existing().activeBookingId)
+            && getAfter(/databases/$(database)/documents/bookings/$(existing().activeBookingId)).data.status == 'completed'
+          )
+          ||
+          // Action 4: Buyer or seller cancels an active booking, reopening the listing atomically
+          (
+            existing().status == 'booked'
+            && incoming().status == 'available'
+            && incoming().bookedSlots.size() == 0
+            && incoming().activeBookingId == ''
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'bookedSlots', 'activeBookingId', 'updatedAt'
+            ])
+            && isValidId(existing().activeBookingId)
+            && (
+              existing().sellerId == request.auth.uid
+              || get(/databases/$(database)/documents/bookings/$(existing().activeBookingId)).data.buyerId == request.auth.uid
+            )
+            && getAfter(/databases/$(database)/documents/bookings/$(existing().activeBookingId)).data.status == 'cancelled'
+          )
+          ||
+          // Action 5: Seller cancels an available listing
+          (
+            existing().sellerId == request.auth.uid
+            && existing().status == 'available'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(listingId)
+        && existing().sellerId == request.auth.uid
+        && existing().status in ['available', 'cancelled'];
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn()
+        && isValidId(bookingId)
+        && (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().buyerId == request.auth.uid
+        && incoming().sellerId != request.auth.uid
+        && incoming().status == 'confirmed'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/listings/$(incoming().listingId))
+        && get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.status == 'available'
+        && get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.sellerId == incoming().sellerId
+        && incoming().currency == get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.currency
+        && incoming().meetupSpot == get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.meetupSpot
+        && (
+          (incoming().dealType == 'price' && incoming().agreedPrice == get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.price)
+          || (incoming().dealType == 'swap' && get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.acceptsSwap == true)
+        )
+        && incoming().slot in get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.availableSlots
+        && !(incoming().slot in get(/databases/$(database)/documents/listings/$(incoming().listingId)).data.bookedSlots)
+        && getAfter(/databases/$(database)/documents/listings/$(incoming().listingId)).data.status == 'booked'
+        && getAfter(/databases/$(database)/documents/listings/$(incoming().listingId)).data.activeBookingId == bookingId;
+
+      allow update: if isVerifiedUser()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && !(existing().status in ['completed', 'cancelled'])
+        && incoming().listingId == existing().listingId
+        && incoming().sellerId == existing().sellerId
+        && incoming().buyerId == existing().buyerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          // Seller confirms handoff completion atomically with listing
+          (
+            existing().sellerId == request.auth.uid
+            && existing().status == 'confirmed'
+            && incoming().status == 'completed'
+            && getAfter(/databases/$(database)/documents/listings/$(existing().listingId)).data.status == 'completed'
+          )
+          ||
+          // Buyer or seller cancels booking atomically with listing reopening
+          (
+            (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid)
+            && existing().status == 'confirmed'
+            && incoming().status == 'cancelled'
+            && getAfter(/databases/$(database)/documents/listings/$(existing().listingId)).data.status == 'available'
+          )
+        );
+
+      allow delete: if false;
+    }
+  }
+}
